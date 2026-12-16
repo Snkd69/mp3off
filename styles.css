@@ -155,3 +155,8 @@ h1 em { color: var(--accent); font-style: normal; }
   .top-actions .button { padding: 0 9px; }
   .playlist-grid { grid-template-columns: 1fr; }
 }
+
+.track-actions { display: flex; align-items: center; gap: 2px; }
+.track-actions .icon-button { width: 44px; height: 44px; }
+.track-delete { color: #f1a6a6; }
+.track-delete:hover { color: #ffb5b5; }

@@ -430,7 +430,7 @@ function renderTrackRows(items, { inPlaylist = false } = {}) {
       <span class="track-duration">${formatTime(track.duration)}</span>
       ${inPlaylist
         ? `<button class="icon-button" type="button" data-action="remove-from-playlist" data-id="${escapeHTML(track.id)}" aria-label="Xóa khỏi playlist">−</button>`
-        : `<button class="icon-button" type="button" data-action="add-track-to-playlist" data-id="${escapeHTML(track.id)}" aria-label="Thêm vào playlist">＋</button>`}
+        : `<div class="track-actions"><button class="icon-button" type="button" data-action="add-track-to-playlist" data-id="${escapeHTML(track.id)}" aria-label="Thêm vào playlist">＋</button><button class="icon-button track-delete" type="button" data-action="delete-track" data-id="${escapeHTML(track.id)}" aria-label="Xóa bài hát" title="Xóa bài hát"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg></button></div>`}
     </div>`).join('')}</div>`;
 }
 
@@ -572,21 +572,33 @@ async function removeTrackFromPlaylist(trackId) {
   toast('Đã xóa bài hát khỏi playlist.');
 }
 
+function openDeleteTrackModal(track) {
+  openModal(`<div><h3>Xóa bài hát?</h3><p>“${escapeHTML(track.title)}” sẽ bị xóa khỏi thư viện và mọi playlist. File MP3 gốc trong Files không bị xóa.</p><div class="modal-actions"><button class="button button-quiet" data-action="close-modal" type="button">Hủy</button><button class="button button-danger" data-action="confirm-delete-track" data-id="${escapeHTML(track.id)}" type="button">Xóa bài hát</button></div></div>`);
+}
+
 async function deleteTrack(trackId) {
-  await idbRequest('tracks', 'readwrite', (store) => store.delete(trackId));
-  for (const playlist of playlists) {
-    playlist.trackIds = (playlist.trackIds || []).filter((id) => id !== trackId);
-    await idbRequest('playlists', 'readwrite', (store) => store.put(playlist));
+  // Update playlists first; if an operation fails the original audio is retained.
+  for (const playlist of playlists.filter(p => (p.trackIds || []).includes(trackId))) {
+    await idbRequest('playlists', 'readwrite', (store) => store.put({...playlist, trackIds: playlist.trackIds.filter(id => id !== trackId)}));
   }
+  await idbRequest('tracks', 'readwrite', (store) => store.delete(trackId));
   if (currentTrackId === trackId) {
     audio.pause();
-    audio.removeAttribute('src');
     currentTrackId = null;
     currentObjectUrl = null;
-    preparedNext = null;
-    pruneObjectUrls([]);
+    audio.removeAttribute('src');
+    audio.load();
+    if ('mediaSession' in navigator) {
+      try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; navigator.mediaSession.setPositionState(); } catch (_) {}
+    }
+  }
+  queuedNextId = null;
+  preparedNext = null;
+  for (const id of [trackId, `art-${trackId}`]) {
+    if (objectUrls.has(id)) { URL.revokeObjectURL(objectUrls.get(id)); objectUrls.delete(id); }
   }
   await refreshData();
+  await prepareNextTrack();
 }
 
 async function readID3(file) {
@@ -716,6 +728,7 @@ function handleViewClick(event) {
     const playlist = playlists.find((item) => item.id === id);
     if (playlist) idbRequest('playlists', 'readwrite', (store) => store.delete(id)).then(() => { activePlaylistId = null; closeModal(); refreshData(); toast('Đã xóa playlist.'); });
   }
+  else if (action === 'delete-track') { const track = tracks.find(item => item.id === id); if (track) openDeleteTrackModal(track); }
   else if (action === 'remove-from-playlist') removeTrackFromPlaylist(id);
   else if (action === 'play-playlist') {
     const first = getCurrentQueue()[0];
@@ -734,6 +747,12 @@ modalRoot.addEventListener('click', async (event) => {
   if (!button) return;
   if (button.dataset.action === 'close-modal' && (event.target === button || button.classList.contains('button'))) closeModal();
   if (button.dataset.action === 'confirm-delete-playlist') handleViewClick(event);
+  if (button.dataset.action === 'confirm-delete-track') {
+    if (button.disabled) return;
+    button.disabled = true;
+    try { await deleteTrack(button.dataset.id); closeModal(); toast('Đã xóa bài hát khỏi thư viện.'); }
+    catch (error) { button.disabled = false; toast('Không thể xóa bài hát: ' + error.message); }
+  }
 });
 modalRoot.addEventListener('submit', async (event) => {
   event.preventDefault();
