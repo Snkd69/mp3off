@@ -1,39 +1,48 @@
-# Offline MP3 PWA — Test Report
+# Báo cáo kiểm thử Offline MP3 PWA v1.5
 
-Test date: 2026-12-16
+## Kiểm tra cấu trúc
 
-## Automated browser smoke tests — PASS
+- PASS: Cú pháp app.js và sw.js (Node.js --check).
+- PASS: Manifest JSON và đường dẫn tài nguyên trong HTML.
+- PASS: Một file PNG duy nhất, 512 × 512 pixel, không thư mục con.
+- PASS: Không còn tham chiếu icons/ hoặc manifest-v14; phiên bản cache đồng bộ.
+- DB_NAME và DB_VERSION giữ nguyên từ v1.3.
 
-Executed using Chromium headless, real HTMLAudioElement, and a small in-memory IndexedDB shim because the sandbox blocks local HTTP navigation and opaque `about:blank` origins cannot use native IndexedDB.
+## Chromium — 18 kiểm thử
 
-- [x] App HTML/CSS/JS initializes.
-- [x] Imports two generated MP3 files.
-- [x] Reads ID3 title tags.
-- [x] HTMLAudioElement decodes MP3 and playback time advances.
-- [x] Pause works.
-- [x] Media Session metadata is populated in Chromium.
-- [x] Shuffle state toggles.
-- [x] Repeat cycles through playlist / one / off.
-- [x] Creates a playlist and adds tracks.
-- [x] Removes a track from a playlist without deleting the library record.
-- [x] Re-adds a track.
-- [x] Adding one track preserves existing playlist entries.
-- [x] Preloaded playlist queue auto-advances to the next MP3 in Chromium.
-- [x] Search filters the library.
-- [x] 390 px mobile viewport has no horizontal overflow.
+```text
+PASS: real app HTML/CSS/JS initializes in Chromium
+PASS: imports two MP3 fixtures and reads ID3 title tags
+PASS: skips existing MP3 duplicates with original or renamed filenames
+PASS: accepts distinct content of equal name and size, skips duplicates within a new batch
+PASS: deleted file can be imported again
+PASS: queued successive imports do not add a second copy
+PASS: HTMLAudioElement decodes MP3 and playback time advances
+PASS: pause control pauses audio
+PASS: Media Session metadata is populated for the selected track
+PASS: Shuffle and Repeat controls change state
+PASS: preloaded playlist queue auto-advances to the next MP3 in Chromium
+PASS: creates playlist and adds/removes items through UI
+PASS: removes a track from a playlist without deleting the library file
+PASS: re-adds track to playlist
+PASS: adding a track preserves existing playlist entries
+PASS: library search filters track list
+INFO: Chromium media API support: {"supported": true, "audioSession": false}
+PASS: 390px mobile layout has no horizontal overflow
+PASS: cancel deletion, then remove current MP3 from library and playlist and clear playback
+RESULT: ALL BROWSER SMOKE TESTS PASSED
+```
 
-## Static checks — PASS
+## Service Worker — 5 kiểm thử mô phỏng
 
-- [x] `node --check app.js`
-- [x] `node --check sw.js`
-- [x] `manifest.webmanifest` parses as JSON.
-- [x] All manifest and HTML icon/style/script references exist.
-- [x] PNG icons have the expected dimensions.
+```text
+PASS optional icon 404 does not block core cache or activation
+PASS offline navigation root, index, query
+PASS missing core cache detected and repaired online
+PASS missing offline navigation returns explicit fallback
+PASS core failure blocks activation
+```
 
-## Not verified in this environment
+## Giới hạn
 
-- Native IndexedDB persistence across a real browser reload (the smoke test used an in-memory shim).
-- Actual Service Worker installation and offline reload (the sandbox blocks Chromium navigation to the local HTTP server).
-- Safari on iPhone, Add to Home Screen, Lock Screen playback, Control Center/Lock Screen buttons, Bluetooth controls, and automatic next-track while locked.
-
-These limitations are explicit: passing the desktop smoke test does not certify iOS background playback. Deploy over HTTPS, install from Safari, import a short MP3, lock the iPhone for several minutes, and test next/previous controls before relying on it for long playback sessions.
+Chromium phát MP3 thật nhưng sử dụng IndexedDB mô phỏng; Service Worker kiểm thử trong Node.js với Cache Storage và mạng mô phỏng. Chưa xác nhận mở lại offline, dữ liệu lưu bền vững, icon Home Screen hoặc phát nền trên iPhone/Android thật. Chưa kiểm thử trên URL GitHub Pages của người dùng. Dùng duy nhất PNG 512 × 512 cho mọi khai báo icon; khả năng cài đặt và hiển thị phụ thuộc trình duyệt.

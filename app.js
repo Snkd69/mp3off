@@ -316,7 +316,7 @@ function togglePlayback() {
 }
 
 function updateMediaMetadata(track, artworkBlob) {
-  let artwork = './icons/icon-512-v14.png';
+  let artwork = './icon.png';
   if (artworkBlob) {
     artwork = getObjectUrl(`art-${track.id}`, artworkBlob);
     track.artworkUrl = artwork;
@@ -331,7 +331,7 @@ function updateMediaMetadata(track, artworkBlob) {
       album: track.album || 'Offline MP3'
     };
     if (artworkBlob) metadata.artwork = [{ src: artwork, sizes: '512x512', type: artworkBlob.type || 'image/jpeg' }];
-    else if (location.protocol === 'https:' || location.protocol === 'http:') metadata.artwork = [{ src: new URL('./icons/icon-512-v14.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }];
+    else if (location.protocol === 'https:' || location.protocol === 'http:') metadata.artwork = [{ src: new URL('./icon.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }];
     navigator.mediaSession.metadata = new MediaMetadata(metadata);
   } catch (error) {
     console.debug('Media metadata unavailable:', error);
@@ -418,8 +418,8 @@ function updateNetworkLabel() {
   const timeout = setTimeout(() => { channel.port1.close(); set('Chưa xác nhận offline'); }, 8000);
   channel.port1.onmessage = ({data}) => {
     clearTimeout(timeout); channel.port1.close();
-    if (data.ready && data.version === 'offline-mp3-shell-v1.4.0') {
-      set(navigator.onLine ? 'Offline ready · v1.4' : 'Đang ngoại tuyến · v1.4');
+    if (data.ready && data.version === 'offline-mp3-shell-v1.5.0') {
+      set(navigator.onLine ? 'Offline ready · v1.5' : 'Đang ngoại tuyến · v1.5');
     } else set('Cache chưa sẵn sàng');
   };
   try { controller.postMessage({type: 'CHECK_OFFLINE', repair: navigator.onLine}, [channel.port2]); }
