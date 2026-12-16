@@ -1,8 +1,8 @@
-const CACHE_NAME = 'offline-mp3-shell-v1.3.0';
+const CACHE_NAME = 'offline-mp3-shell-v1.4.0';
 const scope = self.registration.scope;
 const url = path => new URL(path, scope).href;
 const CORE = ['index.html', 'styles.css', 'app.js'].map(url);
-const OPTIONAL = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'].map(url);
+const OPTIONAL = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'manifest-v14.webmanifest', 'apple-touch-icon.png', 'apple-touch-icon-v14.png', 'icons/icon-192-v14.png', 'icons/icon-512-v14.png', 'icons/icon-maskable-512-v14.png'].map(url);
 async function save(cache, address) {
   const response = await fetch(address, {cache: 'reload', credentials: 'same-origin'});
   if (!response.ok || new URL(response.url).origin !== self.location.origin) throw new Error('Cannot cache ' + address);

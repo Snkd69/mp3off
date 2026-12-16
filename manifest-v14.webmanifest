@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "Offline MP3 Player",
+  "short_name": "Offline MP3",
+  "description": "Trình phát MP3 offline với playlist cá nhân.",
+  "lang": "vi-VN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1110",
+  "theme_color": "#0b1110",
+  "icons": [
+    {
+      "src": "./icons/icon-192-v14.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512-v14.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512-v14.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
