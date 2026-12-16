@@ -403,8 +403,40 @@ function updateProgress() {
   }
 }
 
+let offlineCheckGeneration = 0;
 function updateNetworkLabel() {
-  $('#networkLabel').textContent = navigator.onLine ? 'Offline ready' : 'Đang ngoại tuyến';
+  const label = $('#networkLabel');
+  const generation = ++offlineCheckGeneration;
+  const set = (value) => { if (generation === offlineCheckGeneration) label.textContent = value; };
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) {
+    set('Offline cần HTTPS'); return;
+  }
+  const controller = navigator.serviceWorker.controller;
+  if (!controller) { set('Chưa sẵn sàng offline'); return; }
+  set('Đang kiểm tra offline…');
+  const channel = new MessageChannel();
+  const timeout = setTimeout(() => { channel.port1.close(); set('Chưa xác nhận offline'); }, 8000);
+  channel.port1.onmessage = ({data}) => {
+    clearTimeout(timeout); channel.port1.close();
+    if (data.ready && data.version === 'offline-mp3-shell-v1.3.0') {
+      set(navigator.onLine ? 'Offline ready · v1.3' : 'Đang ngoại tuyến · v1.3');
+    } else set('Cache chưa sẵn sàng');
+  };
+  try { controller.postMessage({type: 'CHECK_OFFLINE', repair: navigator.onLine}, [channel.port2]); }
+  catch (error) { clearTimeout(timeout); channel.port1.close(); set('Lỗi kiểm tra offline'); }
+}
+async function initializeOffline() {
+  updateNetworkLabel();
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  navigator.serviceWorker.addEventListener('controllerchange', updateNetworkLabel);
+  try {
+    const registration = await navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'});
+    if (navigator.onLine) registration.update().catch(() => {});
+    updateNetworkLabel();
+  } catch (error) {
+    console.warn('Service worker registration failed:', error);
+    if (!navigator.serviceWorker.controller) $('#networkLabel').textContent = 'Lỗi cài offline';
+  }
 }
 
 function trackArtworkMarkup(track, className = 'track-art') {
@@ -886,13 +918,12 @@ async function initialize() {
     setAudioPlaybackMode();
     updateNetworkLabel();
     if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Service worker registration failed:', error));
-    }
+
   } catch (error) {
     console.error(error);
     viewRoot.innerHTML = renderEmptyState('Không khởi tạo được thư viện', 'Trình duyệt không hỗ trợ IndexedDB hoặc dữ liệu đang bị chặn. Hãy mở bằng Safari hoặc Chrome phiên bản mới.');
   }
 }
 
+initializeOffline();
 initialize();
