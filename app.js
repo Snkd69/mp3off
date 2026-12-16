@@ -677,16 +677,47 @@ function readDuration(file) {
   });
 }
 
+// Compare the actual file bytes in bounded chunks, not filenames.
+async function sameFileContent(first, second) {
+  if (first.size !== second.size) return false;
+  const chunkSize = 256 * 1024;
+  for (let offset = 0; offset < first.size; offset += chunkSize) {
+    const end = Math.min(offset + chunkSize, first.size);
+    const [a, b] = await Promise.all([
+      first.slice(offset, end).arrayBuffer(), second.slice(offset, end).arrayBuffer()
+    ]);
+    const aa = new Uint8Array(a), bb = new Uint8Array(b);
+    for (let i = 0; i < aa.length; i++) if (aa[i] !== bb[i]) return false;
+  }
+  return true;
+}
+
 async function importFiles(fileList) {
   const files = [...fileList];
   if (!files.length) return;
   let imported = 0;
   let skipped = 0;
-  toast('Đang nhập file MP3...');
+  let duplicates = 0;
+  toast('Đang kiểm tra và nhập file MP3...');
+  const bySize = new Map();
+  for (const track of await getAllTrackMetadata()) {
+    if (!bySize.has(track.size)) bySize.set(track.size, []);
+    bySize.get(track.size).push(track.id);
+  }
   for (const file of files) {
     const isMp3 = AUDIO_EXTENSIONS.some((extension) => file.name.toLowerCase().endsWith(extension)) || file.type === 'audio/mpeg';
     if (!isMp3) { skipped++; continue; }
     try {
+      const candidates = bySize.get(file.size) || [];
+      let duplicate = false;
+      for (const id of candidates) {
+        const existing = await getTrack(id);
+        if (existing?.blob && await sameFileContent(file, existing.blob)) {
+          duplicate = true;
+          break;
+        }
+      }
+      if (duplicate) { duplicates++; continue; }
       const tags = await readID3(file);
       const duration = await readDuration(file);
       const track = {
@@ -696,6 +727,8 @@ async function importFiles(fileList) {
         size: file.size, addedAt: Date.now() + imported
       };
       await idbRequest('tracks', 'readwrite', (store) => store.add(track));
+      candidates.push(track.id);
+      bySize.set(file.size, candidates);
       imported++;
     } catch (error) {
       console.error('Import failed:', file.name, error);
@@ -703,8 +736,22 @@ async function importFiles(fileList) {
     }
   }
   await refreshData();
-  fileInput.value = '';
-  toast(imported ? `Đã nhập ${imported} bài hát${skipped ? ` · bỏ qua ${skipped} file` : ''}.` : 'Không nhập được file nào.');
+  toast(`Đã nhập ${imported} bài hát · bỏ qua ${duplicates} file trùng${skipped ? ` · ${skipped} file lỗi/không hỗ trợ` : ''}.`);
+}
+
+// Serialize successive selections; use a cross-tab lock when available.
+let importQueue = Promise.resolve();
+function enqueueImport(files) {
+  const selected = [...files];
+  if (!selected.length) return importQueue;
+  const run = () => importFiles(selected);
+  const guardedRun = () => navigator.locks?.request
+    ? navigator.locks.request('offline-mp3-import', run) : run();
+  importQueue = importQueue.then(guardedRun).catch((error) => {
+    console.error('Import batch failed:', error);
+    toast('Không thể hoàn tất import: ' + (error.message || error));
+  });
+  return importQueue;
 }
 
 function handleViewClick(event) {
@@ -782,7 +829,11 @@ $$('.tab').forEach((tab) => tab.addEventListener('click', () => {
 }));
 
 $('#importButton').addEventListener('click', () => fileInput.click());
-fileInput.addEventListener('change', () => importFiles(fileInput.files));
+fileInput.addEventListener('change', () => {
+  const files = [...fileInput.files];
+  fileInput.value = '';
+  enqueueImport(files);
+});
 $('#dockPlay').addEventListener('click', togglePlayback);
 $('#dockPrev').addEventListener('click', () => previousTrack({ autoplay: true }));
 $('#dockNext').addEventListener('click', () => nextTrack({ autoplay: true }));
